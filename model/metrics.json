@@ -1,0 +1,10 @@
+{
+  "model": "Meta-Classifier (Stacking: Decision Tree + Gradient Boosting + Random Forest -> LogReg)",
+  "training_strategy": "random_undersampling_50_50",
+  "accuracy": 0.9813,
+  "precision": 0.9868,
+  "recall": 0.9831,
+  "f1": 0.9849,
+  "roc_auc": 0.9987,
+  "pr_auc": 0.9992
+}
