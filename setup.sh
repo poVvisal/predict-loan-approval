@@ -59,7 +59,12 @@ main() {
   fi
   command -v apt-get >/dev/null 2>&1 || die "This script supports apt-based distros (Ubuntu/Debian) only."
   command -v systemctl >/dev/null 2>&1 || die "systemd is required (the API runs as a systemd service)."
-  sudo -v || die "This user needs sudo rights."
+  # 'sudo -n true' uses passwordless sudo (EC2/cloud images) without prompting;
+  # only fall back to a password prompt on VMs where the user actually has one.
+  if ! sudo -n true 2>/dev/null; then
+    echo "sudo needs your account password (cloud images like EC2 normally don't):"
+    sudo -v || die "This user needs sudo rights."
+  fi
   [[ -r /etc/os-release ]] && . /etc/os-release && echo "OS: ${PRETTY_NAME:-unknown} | user: $(whoami) | port: ${PORT}"
 
   # --------------------------------------------------------- system packages
