@@ -96,8 +96,8 @@ if ! curl -fsS "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
 fi
 
 # Fetch public IPv4 via IMDSv2 (safe fallback if IMDS unavailable)
-TOKEN=$(curl -sX PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" || true)
-PUBLIC_IP=$(curl -sH "X-aws-ec2-metadata-token: ${TOKEN}" "http://169.254.169.254/latest/meta-data/public-ipv4" || true)
+TOKEN=$(curl -fsS --connect-timeout 1 --max-time 2 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" 2>/dev/null || true)
+PUBLIC_IP=$(curl -fsS --connect-timeout 1 --max-time 2 -H "X-aws-ec2-metadata-token: ${TOKEN}" "http://169.254.169.254/latest/meta-data/public-ipv4" 2>/dev/null || true)
 PUBLIC_IP="${PUBLIC_IP:-<YOUR_EC2_PUBLIC_IP>}"
 
 echo ""
