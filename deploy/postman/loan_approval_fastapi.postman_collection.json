@@ -96,14 +96,14 @@
           "response": []
         },
         {
-          "name": "1.3 Root Redirect to Swagger UI (GET /)",
+          "name": "1.3 Web App Home (GET /)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Root resolves to 200 OK (Swagger UI) or 307 Redirect', function () {",
+                  "pm.test('Root resolves to 200 OK (Web UI) or 307 Redirect', function () {",
                   "    pm.expect([200, 307]).to.include(pm.response.code);",
                   "});"
                 ]

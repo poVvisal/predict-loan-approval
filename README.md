@@ -67,9 +67,9 @@ flowchart LR
     end
 
     subgraph Serve["4. Stateless Serving (EC2 Free Tier)"]
-        H --> I["FastAPI 0.115.12 (deploy/app.py: Pydantic v2, guards, unified errors)"]
-        I --> J["Uvicorn (--workers 1, ~250 MB RAM) managed by systemd (loan-api.service)"]
-        J --> K["Endpoints: /health, /model-info, /predict, /predict/batch, /docs"]
+        H --> I["FastAPI 0.115.12 (deploy/app.py v1.3.0: Web UI, 4-model committee, unified errors)"]
+        I --> J["Uvicorn (--workers 1, ~260 MB RAM) managed by systemd (loan-api.service)"]
+        J --> K["Web UI: / | API: /health, /model-info, /api/config, /predict, /predict/committee, /predict/batch, /docs"]
     end
 ```
 
@@ -222,11 +222,16 @@ predict-loan-approval/
 ├── deploy/
 │   ├── API_TEST.md                                  # Manual Postman / curl / PowerShell testing guide
 │   ├── DEPLOY_GUIDE.md                              # Step-by-step AWS EC2 Free Tier deployment guide
-│   ├── app.py                                       # FastAPI 1.2.0 inference service & unified error envelope
+│   ├── app.py                                       # FastAPI 1.3.0 web app, 4-model committee & unified error envelope
 │   ├── deploy.sh                                    # 6-step swap, venv, pip, systemd & healthcheck script
 │   ├── requirements.txt                             # Pinned production runtime dependencies
 │   ├── requirements-dev.txt                         # Production + pytest / httpx test dependencies
-│   ├── test_api_errors.py                           # Automated pytest error & contract test suite
+│   ├── test_api_errors.py                           # Automated pytest error & contract test suite (22 cases)
+│   ├── test_webapp.py                               # Automated pytest web app, committee & rate-limit suite
+│   ├── static/                                      # Warm Magazine Cream editorial web UI (HTML, CSS, JS)
+│   │   ├── index.html
+│   │   ├── styles.css
+│   │   └── app.js
 │   └── postman/
 │       ├── loan_approval_fastapi.postman_collection.json  # 42-request Postman v2.1 test suite
 │       ├── local.postman_environment.json                 # Localhost environment (127.0.0.1:8000)
@@ -270,9 +275,10 @@ pip install -r requirements.txt
 uvicorn app:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-On startup, `deploy/app.py` automatically resolves `../model/loan_pipeline.joblib` (unless `MODEL_DIR` is explicitly set) and executes a warmup `predict_proba` call.
+On startup, `deploy/app.py` automatically resolves `../model/loan_pipeline.joblib` (plus the 3 base tree pipelines for live committee scoring, unless `MODEL_DIR` is explicitly set) and executes a warmup `predict_proba` call.
 
-- **Interactive Swagger UI:** `http://127.0.0.1:8000/docs` (`GET /` redirects with `307`)
+- **Interactive Web App UI:** `http://127.0.0.1:8000/` (editorial live predictor with INR/USD toggle, 8 presets, 4-model committee breakdown, and live API inspector)
+- **Interactive Swagger UI:** `http://127.0.0.1:8000/docs`
 - **ReDoc:** `http://127.0.0.1:8000/redoc`
 
 ### 2. Reproduce Model Training & Artifacts
@@ -302,18 +308,20 @@ LOAN_CSV=/path/to/loan_approval_dataset.csv MPLBACKEND=Agg ipython loan_approval
 
 ## API Reference
 
-The service (`Loan Approval Prediction API`, version `1.2.0` in [`deploy/app.py`](deploy/app.py)) is completely stateless, requires no authentication, and runs synchronous scoring endpoints in Starlette's threadpool. See [`deploy/API_TEST.md`](deploy/API_TEST.md) for a full set of manual `curl`, PowerShell, and Postman test cases.
+The service (`Loan Approval Prediction API`, version `1.3.0` in [`deploy/app.py`](deploy/app.py)) serves both the interactive web app UI and a stateless REST API requiring no authentication, running synchronous scoring endpoints in Starlette's threadpool. See [`deploy/API_TEST.md`](deploy/API_TEST.md) for a full set of manual `curl`, PowerShell, and Postman test cases.
 
 ### Endpoints
 
 | Method | Path | Tag | Purpose | Status Codes |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/` | — | `307` redirect to `/docs` (excluded from OpenAPI schema) | `307` |
-| `GET` | `/health` | `System` | Liveness & model-readiness check | `200`, `503` |
+| `GET` | `/` | Web UI | Warm Magazine Cream editorial web app (`deploy/static/index.html`, falls back to `/docs`) | `200`, `307` |
+| `GET` | `/health` | `System` | Liveness & model-readiness check (reports all loaded pipelines) | `200`, `503` |
 | `GET` | `/model-info` | `System` | Model name, `0.5` threshold, 11-feature order, held-out metrics | `200`, `503` |
-| `POST` | `/predict` | `Inference` | Score a single `LoanApplication` | `200`, `413`, `415`, `422`, `500`, `503` |
-| `POST` | `/predict/batch` | `Inference` | Score `1`–`200` applications in a single vectorized call | `200`, `413`, `415`, `422`, `500`, `503` |
-| `GET` | `/docs`, `/redoc`, `/openapi.json` | — | Built-in Swagger UI, ReDoc, and OpenAPI schema | `200` |
+| `GET` | `/api/config` | `Web App` | INR/USD rate, dataset stats, realistic feature ranges, and 8 verified scenario presets | `200`, `503` |
+| `POST` | `/predict` | `Inference` | Score a single `LoanApplication` with the Stacking Meta-Classifier | `200`, `413`, `415`, `422`, `429`, `500`, `503` |
+| `POST` | `/predict/committee` | `Inference` | Score across Stacking + all 3 base tree models with consensus tally and feature drivers | `200`, `413`, `415`, `422`, `429`, `500`, `503` |
+| `POST` | `/predict/batch` | `Inference` | Score `1` to `200` applications in a single vectorized call | `200`, `413`, `415`, `422`, `429`, `500`, `503` |
+| `GET` | `/docs`, `/redoc`, `/openapi.json` | Docs | Built-in Swagger UI, ReDoc, and OpenAPI schema | `200` |
 
 ### Input Validation & Confidence Bands
 
@@ -428,6 +436,7 @@ Every non-2xx response uses a single JSON envelope and echoes/assigns an `X-Requ
 | `415` | `unsupported_media_type` | `POST /predict*` with non-`application/json` (or `*+json`) `Content-Type` |
 | `422` | `malformed_json` | Request body is not valid JSON |
 | `422` | `validation_error` | Missing/unknown fields, wrong types, out-of-range values, `NaN`/`Infinity`, or batch size outside `1–200` |
+| `429` | `rate_limit_exceeded` | Per-IP sliding-window limit exceeded on `POST /predict*` (includes `Retry-After` header) |
 | `500` | `inference_failed` | Pipeline raised during scoring or returned non-finite probabilities |
 | `500` | `internal_error` | Unexpected server error (stack trace never leaked to clients) |
 | `503` | `model_unavailable` | Model artifacts failed to load at startup (degraded mode) |
@@ -438,12 +447,12 @@ Every non-2xx response uses a single JSON envelope and echoes/assigns an `X-Requ
 
 ### Automated `pytest` Suite
 
-[`deploy/test_api_errors.py`](deploy/test_api_errors.py) runs **19 test functions (22 parametrized cases)** covering happy paths, `422` validation/malformed JSON/`NaN`/`Infinity`/unknown-field/batch-limit cases, `404`/`405`/`413`/`415` guards, `X-Request-ID` propagation, and monkeypatched `500`/`503` failures:
+[`deploy/test_api_errors.py`](deploy/test_api_errors.py) runs **19 test functions (22 parametrized cases)** covering happy paths, `422` validation/malformed JSON/`NaN`/`Infinity`/unknown-field/batch-limit cases, `404`/`405`/`413`/`415` guards, `X-Request-ID` propagation, and monkeypatched `500`/`503` failures. [`deploy/test_webapp.py`](deploy/test_webapp.py) verifies the editorial web UI (`GET /`, `/static/*`), `/api/config`, 4-model `/predict/committee` voting (including split votes and null-asset imputation), and `429` rate-limiting in the unified error envelope:
 
 ```bash
 cd deploy
 pip install -r requirements-dev.txt
-pytest -v test_api_errors.py
+pytest -v test_api_errors.py test_webapp.py
 ```
 
 ### Postman v2.1 Collection (42 Automated Requests)
@@ -505,6 +514,8 @@ bash ~/predict-loan-approval/setup.sh       # Pull latest main & redeploy cleanl
 | :--- | :--- | :--- | :--- |
 | `MODEL_DIR` | `deploy/app.py`, `loan-api.service` | Auto-resolved (`./model` → `../model`) | Explicit directory containing `loan_pipeline.joblib`, `feature_order.json`, and `metrics.json` (honored strictly with no fallback when set) |
 | `MAX_BODY_BYTES` | `deploy/app.py` | `1048576` (1 MiB) | Maximum allowed `Content-Length` for `POST /predict*` before returning `413 payload_too_large` |
+| `RATE_LIMIT_MAX_REQUESTS` | `deploy/app.py` | `60` | Maximum `POST /predict*` requests per IP within `RATE_LIMIT_WINDOW_SECONDS` before returning `429` |
+| `RATE_LIMIT_WINDOW_SECONDS` | `deploy/app.py` | `60` | Sliding-window duration in seconds for per-IP rate limiting on `POST /predict*` |
 | `LOAN_CSV` | `loan_approval_model.ipynb`, `loan_approval_model.py` | `./loan_approval_dataset.csv` | Optional override path to the training CSV (falls back to `kagglehub` if neither exists) |
 | `REPO_URL` | `setup.sh` | `https://github.com/poVvisal/predict-loan-approval.git` | Git repository URL to clone during one-liner VM bootstrap |
 | `BRANCH` | `setup.sh` | `main` | Git branch to clone and pull during bootstrap/redeploy |

@@ -11,7 +11,7 @@ SERVICE_NAME="loan-api"
 PORT="${PORT:-8000}"
 RUN_USER="${SUDO_USER:-$(whoami)}"
 
-echo "=== [1/6] Checking model artifacts ==="
+echo "=== [1/6] Checking model artifacts & static web UI ==="
 if [[ -f "$APP_DIR/model/loan_pipeline.joblib" ]]; then
   MODEL_DIR="$APP_DIR/model"
 elif [[ -f "$APP_DIR/../model/loan_pipeline.joblib" ]]; then
@@ -21,6 +21,22 @@ else
   exit 1
 fi
 echo "Using MODEL_DIR=$MODEL_DIR"
+
+MODEL_COUNT=1
+for base_model in random_forest_pipeline.joblib gradient_boosting_pipeline.joblib decision_tree_pipeline.joblib; do
+  if [[ -f "$MODEL_DIR/$base_model" ]]; then
+    MODEL_COUNT=$((MODEL_COUNT + 1))
+  else
+    echo "[WARN] Optional base model missing: $MODEL_DIR/$base_model"
+  fi
+done
+echo "Found ${MODEL_COUNT}/4 .joblib pipelines in $MODEL_DIR"
+
+if [[ -f "$APP_DIR/static/index.html" ]]; then
+  echo "Found editorial web UI: $APP_DIR/static/index.html"
+else
+  echo "[WARN] Static web UI not found at $APP_DIR/static/index.html (GET / will redirect to /docs)"
+fi
 
 echo "=== [2/6] Ensuring 1 GB swap on 1 GiB RAM Free Tier EC2 ==="
 TOTAL_MEM_MB=$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo)
@@ -78,7 +94,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable "${SERVICE_NAME}"
 sudo systemctl restart "${SERVICE_NAME}"
 
-echo "=== [6/6] Verifying local /health endpoint ==="
+echo "=== [6/6] Verifying local /health and / (Web UI) endpoints ==="
 for i in {1..15}; do
   if curl -fsS "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
     echo ""
@@ -95,6 +111,14 @@ if ! curl -fsS "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ -f "$APP_DIR/static/index.html" ]]; then
+  if curl -fsS "http://127.0.0.1:${PORT}/" | grep -q "Who Gets the Loan"; then
+    echo "Web UI verified at http://127.0.0.1:${PORT}/"
+  else
+    echo "[WARN] GET / did not return expected Web UI markup."
+  fi
+fi
+
 # Fetch public IPv4 via IMDSv2 (safe fallback if IMDS unavailable)
 TOKEN=$(curl -fsS --connect-timeout 1 --max-time 2 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" 2>/dev/null || true)
 PUBLIC_IP=$(curl -fsS --connect-timeout 1 --max-time 2 -H "X-aws-ec2-metadata-token: ${TOKEN}" "http://169.254.169.254/latest/meta-data/public-ipv4" 2>/dev/null || true)
@@ -105,7 +129,9 @@ echo "============================================================"
 echo " Deployment complete!"
 echo " Service status : sudo systemctl status ${SERVICE_NAME}"
 echo " Live logs      : sudo journalctl -u ${SERVICE_NAME} -f"
+echo " Web App UI     : http://${PUBLIC_IP}:${PORT}/"
 echo " Health URL     : http://${PUBLIC_IP}:${PORT}/health"
 echo " Swagger Docs   : http://${PUBLIC_IP}:${PORT}/docs"
-echo " Predict URL    : http://${PUBLIC_IP}:${PORT}/predict"
+echo " Committee API  : http://${PUBLIC_IP}:${PORT}/predict/committee"
+echo " Predict API    : http://${PUBLIC_IP}:${PORT}/predict"
 echo "============================================================"

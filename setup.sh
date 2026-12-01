@@ -101,6 +101,7 @@ main() {
   local deploy_dir="$REPO_DIR/deploy"
   [[ -f "$deploy_dir/deploy.sh" ]]                || die "Missing $deploy_dir/deploy.sh"
   [[ -f "$deploy_dir/requirements.txt" ]]         || die "Missing $deploy_dir/requirements.txt"
+  [[ -f "$deploy_dir/static/index.html" ]]        || die "Missing $deploy_dir/static/index.html (web app UI)"
   [[ -f "$REPO_DIR/model/loan_pipeline.joblib" ]] || die "Missing $REPO_DIR/model/loan_pipeline.joblib"
 
   # ------------------------------------------------------ python environment
@@ -151,14 +152,16 @@ main() {
   cat <<EOF
 
 ============================================================
- Loan Approval API is running as systemd service '${SERVICE_NAME}'
- Code dir   : ${REPO_DIR}
- Local      : http://${local_ip:-127.0.0.1}:${PORT}/docs
- Public     : http://${public_ip:-<VM_PUBLIC_IP>}:${PORT}/docs
+ Loan Approval Web App & API is running as '${SERVICE_NAME}'
+ Code dir     : ${REPO_DIR}
+ Local Web UI : http://${local_ip:-127.0.0.1}:${PORT}/
+ Public Web UI: http://${public_ip:-<VM_PUBLIC_IP>}:${PORT}/
+ Swagger Docs : http://${public_ip:-<VM_PUBLIC_IP>}:${PORT}/docs
+ Health Check : http://${public_ip:-<VM_PUBLIC_IP>}:${PORT}/health
 
- Status     : sudo systemctl status ${SERVICE_NAME} --no-pager
- Logs       : sudo journalctl -u ${SERVICE_NAME} -f
- Redeploy   : bash ${REPO_DIR}/setup.sh
+ Status       : sudo systemctl status ${SERVICE_NAME} --no-pager
+ Logs         : sudo journalctl -u ${SERVICE_NAME} -f
+ Redeploy     : bash ${REPO_DIR}/setup.sh
 
  NOTE: also allow inbound TCP ${PORT} in your cloud firewall /
        security group (AWS SG, GCP VPC firewall, Azure NSG, ...).

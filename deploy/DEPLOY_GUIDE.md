@@ -1,6 +1,6 @@
-# AWS Free Tier EC2 Deployment Guide (FastAPI)
+# AWS Free Tier EC2 Deployment Guide (FastAPI Web App & API)
 
-Self-contained deployment guide for the **Loan Approval Prediction** stacking model (`2submit/model/loan_pipeline.joblib`) using **FastAPI + Uvicorn + systemd** on a single AWS Free Tier EC2 instance. Everything runs from `2submit/deploy/` with zero dependency on Docker, PostgreSQL, Nginx, or the repository root directory.
+Self-contained deployment guide for the **Loan Approval Prediction** interactive web app and 4-model committee API (`model/loan_pipeline.joblib` plus the 3 base tree pipelines) using **FastAPI + Uvicorn + systemd** on a single AWS Free Tier EC2 instance. Everything runs from `deploy/` with zero dependency on Docker, PostgreSQL, or Nginx.
 
 ---
 
@@ -75,37 +75,36 @@ ssh -i ~/Downloads/loan-api-key.pem ubuntu@<YOUR_EC2_PUBLIC_IP>
 
 ---
 
-## 3. Deploy FastAPI on EC2 (`git clone` + `deploy.sh`) *(Report Section 9 Proof)*
+## 3. Deploy Web App & FastAPI on EC2 (`setup.sh` or `deploy/deploy.sh`) *(Report Section 9 Proof)*
 
-Make sure your latest `2submit/` folder (including `2submit/deploy/` and `2submit/model/`) is pushed to your GitHub repository first.
+Make sure your latest changes are pushed to `https://github.com/poVvisal/predict-loan-approval` first.
 
-Then on the EC2 instance:
+Then on the EC2 instance, run the one-liner bootstrap (or `bash setup.sh` inside an existing clone):
 
 ```bash
-# 1. Clone your repository
-git clone https://github.com/<YOUR_GITHUB_USER>/<YOUR_REPO_NAME>.git
-cd <YOUR_REPO_NAME>/2submit/deploy
+# Option A: one-liner on a brand-new Ubuntu/Debian EC2 VM
+curl -fsSL https://raw.githubusercontent.com/poVvisal/predict-loan-approval/main/setup.sh | bash
 
-# 2. Run the 1-command deploy script
-chmod +x deploy.sh
-./deploy.sh
+# Option B: from an existing clone
+git clone https://github.com/poVvisal/predict-loan-approval.git
+cd predict-loan-approval
+bash setup.sh
 ```
 
-### What `deploy.sh` does automatically:
-1. Locates `../model/loan_pipeline.joblib` (and `feature_order.json`, `metrics.json`).
-2. Creates a **1 GB swapfile** if your Free Tier instance has `< 1.5 GB` RAM (prevents pip OOM).
-3. Installs `python3-venv` and `curl` if missing.
-4. Creates `.venv` and installs exact pinned packages (`scikit-learn==1.6.1`, `pandas==2.2.3`, `numpy==2.4.6`, `scipy==1.16.3`, `joblib==1.6.0`, `fastapi`, `uvicorn`) using `--no-cache-dir` to conserve EBS disk space.
+### What `setup.sh` and `deploy/deploy.sh` do automatically:
+1. Locates `model/loan_pipeline.joblib` (and the 3 optional base tree pipelines + `feature_order.json`, `metrics.json`, `model_comparison.csv`) and verifies `deploy/static/index.html`.
+2. Ensures Python `3.11` to `3.13` (auto-provisioning Python `3.12` via `uv` if needed) and creates a **1 GB swapfile** if your Free Tier instance has `< 1.5 GB` RAM (prevents pip OOM).
+3. Installs `python3-venv` and `curl` if missing, and opens port `8000/tcp` in `ufw` if active.
+4. Creates `deploy/.venv` and installs exact pinned packages (`scikit-learn==1.6.1`, `pandas==2.2.3`, `numpy==2.4.6`, `scipy==1.16.3`, `joblib==1.6.0`, `fastapi`, `uvicorn`) using `--no-cache-dir` to conserve EBS disk space.
 5. Registers and starts **`loan-api.service`** via `systemd` (`uvicorn app:app --host 0.0.0.0 --port 8000 --workers 1`) so it runs in the background after you close SSH and restarts automatically on reboot.
-6. Probes `http://127.0.0.1:8000/health` and prints your live Public IP URLs.
+6. Probes `http://127.0.0.1:8000/health` and `http://127.0.0.1:8000/` (Web UI) and prints your live Public IP URLs.
 
 ### Updating After Code/Model Changes
 
-Whenever you push updates to GitHub, redeploy in 2 commands on EC2:
+Whenever you push updates to GitHub, redeploy in 1 command on EC2:
 
 ```bash
-cd ~/<YOUR_REPO_NAME>
-git pull && ./2submit/deploy/deploy.sh
+bash ~/predict-loan-approval/setup.sh
 ```
 
 ### Useful Service & Monitoring Commands
@@ -117,7 +116,7 @@ sudo systemctl status loan-api --no-pager
 # Stream live API logs
 sudo journalctl -u loan-api -f
 
-# Check Free Tier RAM & swap footprint (~250 MB used)
+# Check Free Tier RAM & swap footprint (~260 MB used across all 4 models)
 free -h
 
 # Restart or stop the service
@@ -126,9 +125,9 @@ sudo systemctl stop loan-api
 ```
 
 > **Screenshots to capture for Report Section 9 (`Deploy Model on EC2`):**
-> 1. End of `./deploy.sh` output showing `Deployment complete!` and `{"status":"ok","model_loaded":true,...}`.
+> 1. End of `setup.sh` / `./deploy.sh` output showing `Deployment complete!` and `{"status":"ok","model_loaded":true,...}`.
 > 2. `sudo systemctl status loan-api --no-pager` showing `active (running)`.
-> 3. Browser open to `http://<YOUR_EC2_PUBLIC_IP>:8000/docs` (FastAPI Swagger UI).
+> 3. Browser open to `http://<YOUR_EC2_PUBLIC_IP>:8000/` (Live Editorial Web App) and `http://<YOUR_EC2_PUBLIC_IP>:8000/docs` (FastAPI Swagger UI).
 
 ---
 

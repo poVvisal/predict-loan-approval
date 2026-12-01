@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Who Gets the Loan? | Live ML Underwriting Desk</title>
+  <meta
+    name="description"
+    content="Test four trained loan approval machine learning models live on realistic applicant profiles with INR and USD readouts."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-frame">
+    <!-- Editorial Running Masthead -->
+    <header class="masthead" role="banner">
+      <div class="masthead-left">
+        <span class="folio-title">LOAN APPROVAL ML &nbsp;/&nbsp; LIVE PREDICTOR</span>
+      </div>
+      <div class="masthead-right">
+        <span class="health-pill" id="health-pill" role="status" aria-live="polite">
+          <span class="health-dot" id="health-dot" aria-hidden="true"></span>
+          <span id="health-text">Checking API...</span>
+        </span>
+        <span class="masthead-sep" aria-hidden="true">|</span>
+        <a class="masthead-link" href="/docs" target="_blank" rel="noopener noreferrer">API Docs</a>
+        <span class="masthead-sep hide-sm" aria-hidden="true">|</span>
+        <span class="masthead-team hide-sm">Pov Visal · Phin Pheakdey · Sitha Vichra</span>
+      </div>
+    </header>
+
+    <!-- Compact Editorial Hero Strip -->
+    <section class="hero-strip" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <h1 id="page-title" class="hero-title">Who Gets the Loan?</h1>
+        <p class="hero-subtitle">
+          Test all four trained models live on realistic loan profiles.
+        </p>
+      </div>
+      <dl class="proof-strip" aria-label="Verified model benchmarks">
+        <div class="proof-item">
+          <dt class="proof-label">Dataset</dt>
+          <dd class="proof-value" id="stat-rows">4,269 Applications</dd>
+        </div>
+        <div class="proof-item">
+          <dt class="proof-label">Held-Out Test</dt>
+          <dd class="proof-value" id="stat-accuracy">98.13% Test Accuracy</dd>
+        </div>
+        <div class="proof-item">
+          <dt class="proof-label">Ranking Quality</dt>
+          <dd class="proof-value" id="stat-roc">0.9987 ROC-AUC</dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- Main Asymmetrical Editorial Spread -->
+    <main class="editorial-spread">
+      <!-- LEFT COLUMN: APPLICANT DOSSIER -->
+      <section class="dossier-column" aria-labelledby="dossier-heading">
+        <div class="column-kicker-row">
+          <span class="fig-tag">DOSSIER &nbsp;/&nbsp; 11 INPUT FEATURES</span>
+          <h2 id="dossier-heading" class="sr-only">Applicant Dossier Form</h2>
+          <div class="currency-controls">
+            <span class="currency-rate-note" id="currency-rate-note">
+              1 USD = ₹85
+            </span>
+            <div class="currency-toggle" role="radiogroup" aria-label="Input currency">
+              <input type="radio" id="curr-inr" name="input_currency" value="INR" checked />
+              <label for="curr-inr">INR (₹)</label>
+              <input type="radio" id="curr-usd" name="input_currency" value="USD" />
+              <label for="curr-usd">USD ($)</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scenario Preset Bar -->
+        <div class="preset-plate">
+          <div class="preset-top-row">
+            <div class="preset-select-group">
+              <label for="preset-select" class="preset-label">Scenario Presets</label>
+              <div class="select-shell">
+                <select id="preset-select" name="preset" aria-describedby="preset-description">
+                  <option value="">Loading scenarios...</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" id="reset-median-btn" class="btn-secondary">
+              Reset to Median
+            </button>
+          </div>
+          <p id="preset-description" class="preset-description">
+            Select a verified scenario to populate all 11 clues and score live.
+          </p>
+        </div>
+
+        <form id="loan-form" class="dossier-form" novalidate>
+          <!-- SECTION 01: CREDIT & LOAN TERMS -->
+          <fieldset class="form-section">
+            <legend class="section-legend">
+              <span class="section-code">01 / CREDIT &amp; LOAN TERMS</span>
+              <span class="section-caption">Primary decision levers</span>
+            </legend>
+
+            <!-- Primary Sliders Side by Side: CIBIL Score & Loan Term -->
+            <div class="field-grid-2 slider-pair-grid">
+              <!-- CIBIL Score with Actuarial 550 Cliff Ruler -->
+              <div class="field-block" data-field="cibil_score">
+                <div class="field-header">
+                  <div class="field-title-group">
+                    <label for="cibil_score" class="field-label">CIBIL Score</label>
+                    <span class="cliff-badge" id="cibil-cliff-badge">Above 550 Cliff</span>
+                  </div>
+                  <div class="numeric-inline">
+                    <input
+                      type="number"
+                      id="cibil_score"
+                      name="cibil_score"
+                      class="input-compact"
+                      min="300"
+                      max="900"
+                      step="1"
+                      value="778"
+                      required
+                      aria-describedby="cibil_score-hint cibil_score-error"
+                    />
+                    <span class="unit-tag">pts</span>
+                  </div>
+                </div>
+
+                <div class="slider-ruler-wrap">
+                  <div class="cibil-track-bg" aria-hidden="true">
+                    <span class="cibil-zone-reject" style="width: 41.67%;"></span>
+                    <span class="cibil-zone-approve" style="width: 58.33%;"></span>
+                    <span class="cliff-notch" style="left: 41.67%;" title="Approval cliff: 550"></span>
+                    <span class="avg-notch" style="left: 50%;" title="Dataset average: 600"></span>
+                  </div>
+                  <input
+                    type="range"
+                    id="cibil_score_range"
+                    class="editorial-slider"
+                    min="300"
+                    max="900"
+                    step="1"
+                    value="778"
+                    aria-label="CIBIL Credit Score slider"
+                  />
+                  <div class="ruler-ticks" aria-hidden="true">
+                    <span>300</span>
+                    <span class="tick-cliff" style="left: 41.67%;">550 cliff</span>
+                    <span class="tick-avg" style="left: 50%;">600 avg</span>
+                    <span>900</span>
+                  </div>
+                </div>
+
+                <p id="cibil_score-hint" class="field-hint">
+                  Range: 300 to 900 · Cliff: 550 · Dataset avg: 600
+                </p>
+                <p id="cibil_score-error" class="field-error" hidden></p>
+              </div>
+
+              <!-- Loan Term with Short-Term 2 to 4 Year Rescue Highlight -->
+              <div class="field-block" data-field="loan_term">
+                <div class="field-header">
+                  <div class="field-title-group">
+                    <label for="loan_term" class="field-label">Loan Term</label>
+                    <span class="term-badge" id="term-zone-badge">Standard Term</span>
+                  </div>
+                  <div class="numeric-inline">
+                    <input
+                      type="number"
+                      id="loan_term"
+                      name="loan_term"
+                      class="input-compact"
+                      min="1"
+                      max="40"
+                      step="1"
+                      value="12"
+                      required
+                      aria-describedby="loan_term-hint loan_term-error"
+                    />
+                    <span class="unit-tag">yrs</span>
+                  </div>
+                </div>
+
+                <div class="slider-ruler-wrap">
+                  <div class="term-track-bg" aria-hidden="true">
+                    <span class="term-zone-boost" style="left: 0%; width: 11.11%;"></span>
+                  </div>
+                  <input
+                    type="range"
+                    id="loan_term_range"
+                    class="editorial-slider"
+                    min="2"
+                    max="20"
+                    step="1"
+                    value="12"
+                    aria-label="Loan Term slider (typical 2 to 20 years)"
+                  />
+                  <div class="ruler-ticks" aria-hidden="true">
+                    <span class="tick-ochre-inline">2 to 4 yr boost</span>
+                    <span>20 yrs</span>
+                  </div>
+                </div>
+
+                <p id="loan_term-hint" class="field-hint">
+                  Typical: 2 to 20 yrs (API: 1 to 40 yrs)
+                </p>
+                <p id="loan_term-error" class="field-error" hidden></p>
+              </div>
+            </div>
+
+            <!-- Monetary Core Pair: Loan Amount & Annual Income -->
+            <div class="field-grid-2">
+              <div class="field-block" data-field="loan_amount">
+                <div class="field-header-stack">
+                  <label for="loan_amount" class="field-label">Requested Loan Amount</label>
+                  <span class="currency-readout" id="loan_amount-currency">
+                    ₹29,900,000 | ≈ $351,765 USD
+                  </span>
+                </div>
+                <div class="input-money-shell">
+                  <span class="currency-prefix" aria-hidden="true">₹</span>
+                  <input
+                    type="number"
+                    id="loan_amount"
+                    name="loan_amount"
+                    class="input-money"
+                    min="1"
+                    step="100000"
+                    value="29900000"
+                    required
+                    aria-describedby="loan_amount-hint loan_amount-error"
+                  />
+                </div>
+                <p id="loan_amount-hint" class="field-hint">
+                  Dataset range: ₹300,000 to ₹39,500,000
+                </p>
+                <p id="loan_amount-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-block" data-field="income_annum">
+                <div class="field-header-stack">
+                  <label for="income_annum" class="field-label">Annual Income</label>
+                  <span class="currency-readout" id="income_annum-currency">
+                    ₹9,600,000 | ≈ $112,941 USD
+                  </span>
+                </div>
+                <div class="input-money-shell">
+                  <span class="currency-prefix" aria-hidden="true">₹</span>
+                  <input
+                    type="number"
+                    id="income_annum"
+                    name="income_annum"
+                    class="input-money"
+                    min="1"
+                    step="100000"
+                    value="9600000"
+                    required
+                    aria-describedby="income_annum-hint income_annum-error"
+                  />
+                </div>
+                <p id="income_annum-hint" class="field-hint">
+                  Dataset range: ₹200,000 to ₹9,900,000
+                </p>
+                <p id="income_annum-error" class="field-error" hidden></p>
+              </div>
+            </div>
+
+            <!-- Live Loan-to-Income Ratio Strip -->
+            <div class="ratio-strip" aria-live="polite">
+              <div class="ratio-left">
+                <span class="ratio-kicker">LIVE RATIO</span>
+                <span class="ratio-label">Loan to Annual Income</span>
+              </div>
+              <span class="ratio-pill" id="lti-ratio-pill">3.11x annual income</span>
+            </div>
+          </fieldset>
+
+          <!-- SECTION 02: COLLATERAL ASSETS (OPTIONAL, COLLAPSED BY DEFAULT) -->
+          <details class="collapsible-section" id="assets-panel">
+            <summary class="collapsible-summary">
+              <span class="collapsible-title-group">
+                <span class="section-code collapsible-code">02 / COLLATERAL ASSETS (OPTIONAL)</span>
+                <span class="section-caption">Expand to edit or leave blank for imputation</span>
+              </span>
+              <span class="summary-badge" id="assets-summary-badge" data-tone="neutral">4 set</span>
+            </summary>
+
+            <fieldset class="form-section form-section-collapsible">
+              <legend class="sr-only">Collateral Assets (Optional)</legend>
+
+              <div class="field-grid-2">
+              <div class="field-block" data-field="residential_assets_value">
+                <div class="field-header-stack">
+                  <label for="residential_assets_value" class="field-label">Residential Assets</label>
+                  <span class="currency-readout" id="residential_assets_value-currency">
+                    ₹2,400,000 | ≈ $28,235 USD
+                  </span>
+                </div>
+                <div class="input-money-shell">
+                  <span class="currency-prefix" aria-hidden="true">₹</span>
+                  <input
+                    type="number"
+                    id="residential_assets_value"
+                    name="residential_assets_value"
+                    class="input-money"
+                    min="0"
+                    step="100000"
+                    value="2400000"
+                    placeholder="Blank for null"
+                    aria-describedby="residential_assets_value-hint residential_assets_value-error"
+                  />
+                </div>
+                <p id="residential_assets_value-hint" class="field-hint">
+                  Optional. Dataset range: ₹0 to ₹29,100,000
+                </p>
+                <p id="residential_assets_value-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-block" data-field="commercial_assets_value">
+                <div class="field-header-stack">
+                  <label for="commercial_assets_value" class="field-label">Commercial Assets</label>
+                  <span class="currency-readout" id="commercial_assets_value-currency">
+                    ₹17,600,000 | ≈ $207,059 USD
+                  </span>
+                </div>
+                <div class="input-money-shell">
+                  <span class="currency-prefix" aria-hidden="true">₹</span>
+                  <input
+                    type="number"
+                    id="commercial_assets_value"
+                    name="commercial_assets_value"
+                    class="input-money"
+                    min="0"
+                    step="100000"
+                    value="17600000"
+                    placeholder="Blank for null"
+                    aria-describedby="commercial_assets_value-hint commercial_assets_value-error"
+                  />
+                </div>
+                <p id="commercial_assets_value-hint" class="field-hint">
+                  Optional. Dataset range: ₹0 to ₹19,400,000
+                </p>
+                <p id="commercial_assets_value-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-block" data-field="luxury_assets_value">
+                <div class="field-header-stack">
+                  <label for="luxury_assets_value" class="field-label">Luxury Assets</label>
+                  <span class="currency-readout" id="luxury_assets_value-currency">
+                    ₹22,700,000 | ≈ $267,059 USD
+                  </span>
+                </div>
+                <div class="input-money-shell">
+                  <span class="currency-prefix" aria-hidden="true">₹</span>
+                  <input
+                    type="number"
+                    id="luxury_assets_value"
+                    name="luxury_assets_value"
+                    class="input-money"
+                    min="0"
+                    step="100000"
+                    value="22700000"
+                    placeholder="Blank for null"
+                    aria-describedby="luxury_assets_value-hint luxury_assets_value-error"
+                  />
+                </div>
+                <p id="luxury_assets_value-hint" class="field-hint">
+                  Optional. Dataset range: ₹0 to ₹39,200,000
+                </p>
+                <p id="luxury_assets_value-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-block" data-field="bank_asset_value">
+                <div class="field-header-stack">
+                  <label for="bank_asset_value" class="field-label">Bank Assets</label>
+                  <span class="currency-readout" id="bank_asset_value-currency">
+                    ₹8,000,000 | ≈ $94,118 USD
+                  </span>
+                </div>
+                <div class="input-money-shell">
+                  <span class="currency-prefix" aria-hidden="true">₹</span>
+                  <input
+                    type="number"
+                    id="bank_asset_value"
+                    name="bank_asset_value"
+                    class="input-money"
+                    min="0"
+                    step="100000"
+                    value="8000000"
+                    placeholder="Blank for null"
+                    aria-describedby="bank_asset_value-hint bank_asset_value-error"
+                  />
+                </div>
+                <p id="bank_asset_value-hint" class="field-hint">
+                  Optional. Dataset range: ₹0 to ₹14,700,000
+                </p>
+                <p id="bank_asset_value-error" class="field-error" hidden></p>
+              </div>
+            </div>
+            </fieldset>
+          </details>
+
+          <!-- SECTION 03: APPLICANT PROFILE -->
+          <fieldset class="form-section form-section-last">
+            <legend class="section-legend">
+              <span class="section-code">03 / APPLICANT PROFILE</span>
+              <span class="section-caption">Household and employment context</span>
+            </legend>
+
+            <div class="profile-grid">
+              <div class="field-block" data-field="no_of_dependents">
+                <label for="no_of_dependents" class="field-label">Dependents</label>
+                <div class="numeric-inline-full">
+                  <input
+                    type="number"
+                    id="no_of_dependents"
+                    name="no_of_dependents"
+                    class="input-standard"
+                    min="0"
+                    max="20"
+                    step="1"
+                    value="2"
+                    required
+                    aria-describedby="no_of_dependents-hint no_of_dependents-error"
+                  />
+                  <span class="unit-tag">people</span>
+                </div>
+                <p id="no_of_dependents-hint" class="field-hint">
+                  Typical: 0 to 5 (API allows 0 to 20)
+                </p>
+                <p id="no_of_dependents-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-block" data-field="education">
+                <span class="field-label" id="education-label">Education</span>
+                <div class="segmented-control" role="radiogroup" aria-labelledby="education-label">
+                  <input type="radio" id="edu-grad" name="education" value="Graduate" checked />
+                  <label for="edu-grad">Graduate</label>
+                  <input type="radio" id="edu-not-grad" name="education" value="Not Graduate" />
+                  <label for="edu-not-grad">Not Graduate</label>
+                </div>
+                <p class="field-hint">Low model weight in held-out tests</p>
+                <p id="education-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="field-block" data-field="self_employed">
+                <span class="field-label" id="self-employed-label">Self-Employed</span>
+                <div class="segmented-control" role="radiogroup" aria-labelledby="self-employed-label">
+                  <input type="radio" id="self-no" name="self_employed" value="No" checked />
+                  <label for="self-no">No</label>
+                  <input type="radio" id="self-yes" name="self_employed" value="Yes" />
+                  <label for="self-yes">Yes</label>
+                </div>
+                <p class="field-hint">Salaried vs independent earner</p>
+                <p id="self_employed-error" class="field-error" hidden></p>
+              </div>
+            </div>
+          </fieldset>
+
+          <!-- Submit Action Bar -->
+          <div class="form-action-bar">
+            <label class="raw-toggle" for="raw-server-toggle">
+              <input type="checkbox" id="raw-server-toggle" />
+              <span>Send Raw to Server (Test 422)</span>
+            </label>
+            <button type="submit" id="run-prediction-btn" class="btn-primary">
+              <span id="run-btn-label">Run Prediction</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- RIGHT COLUMN: STICKY LIVE COMMITTEE DESK -->
+      <aside class="desk-column" aria-labelledby="desk-heading">
+        <div class="desk-sticky">
+          <div class="column-kicker-row">
+            <span class="fig-tag">FIG. 01 &nbsp;/&nbsp; LIVE COMMITTEE VIEW</span>
+            <h2 id="desk-heading" class="sr-only">Live Committee Prediction Results</h2>
+            <span class="dirty-notice" id="dirty-notice" hidden>
+              Edits pending · Run Prediction
+            </span>
+          </div>
+
+          <!-- Dark Espresso Hero Verdict Plate -->
+          <section class="verdict-plate" id="verdict-plate" data-tone="neutral" aria-live="polite">
+            <div class="verdict-top-bar">
+              <span class="verdict-kicker" id="verdict-kicker">STACKING META-JUDGE</span>
+              <span class="verdict-confidence" id="verdict-confidence">Ready to score</span>
+            </div>
+
+            <!-- Normal Prediction Readout -->
+            <div id="verdict-normal-view">
+              <div class="verdict-main-row">
+                <div class="verdict-prob-block">
+                  <div class="verdict-probability" id="verdict-probability">0.0%</div>
+                  <div class="verdict-prob-caption">Approval Probability</div>
+                </div>
+                <div class="verdict-badge-wrap">
+                  <span class="verdict-badge" id="verdict-badge">Waiting</span>
+                </div>
+              </div>
+
+              <!-- Hairline Probability Gauge with 50% Threshold Notch -->
+              <div class="gauge-block" aria-label="Approval probability gauge">
+                <div class="gauge-track">
+                  <div class="gauge-fill" id="gauge-fill" style="width: 0%;"></div>
+                  <div class="gauge-threshold-marker" id="gauge-threshold-marker" style="left: 50%;">
+                    <span class="gauge-threshold-label">50% cut</span>
+                  </div>
+                </div>
+                <div class="gauge-scale">
+                  <span>0% Reject</span>
+                  <span>100% Approve</span>
+                </div>
+              </div>
+
+              <div class="verdict-meta-footer">
+                <span id="verdict-latency">Latency: 0.0 ms</span>
+                <span class="meta-dot" aria-hidden="true">·</span>
+                <span id="verdict-threshold">Threshold: 50%</span>
+                <span class="meta-dot" aria-hidden="true">·</span>
+                <span id="verdict-model-count">4 models active</span>
+              </div>
+            </div>
+
+            <!-- Editorial Error State (replaces stale probability whenever an error occurs) -->
+            <div id="verdict-error-view" class="verdict-error-view" role="alert" hidden>
+              <div class="verdict-error-head">
+                <h3 class="verdict-error-title" id="verdict-error-title">Cannot Score Application</h3>
+                <span class="verdict-badge verdict-badge-error" id="verdict-error-badge">Invalid Input</span>
+              </div>
+              <p class="verdict-error-summary" id="verdict-error-summary"></p>
+              <ul class="verdict-error-list" id="verdict-error-list"></ul>
+              <div class="verdict-error-footer">
+                <span class="verdict-error-hint">Highlighted fields on the left show exact valid ranges.</span>
+                <button type="button" id="dismiss-error-btn" class="verdict-error-dismiss">
+                  Clear Alert
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Three Models Vote, One Judge Weighs (Collapsed by Default) -->
+          <details class="committee-plate collapsible-plate" id="committee-panel">
+            <summary class="plate-summary">
+              <div class="plate-summary-left">
+                <span class="plate-kicker collapsible-code">FIG. 02 &nbsp;/&nbsp; ENSEMBLE BREAKDOWN</span>
+                <span class="plate-summary-title" id="committee-heading">Three Models Vote, One Judge Weighs</span>
+              </div>
+              <span class="summary-badge" id="committee-summary-badge" data-tone="neutral">Waiting</span>
+            </summary>
+
+            <div class="plate-collapsible-body">
+              <div class="consensus-pill" id="consensus-pill" data-tone="neutral">
+                Select a scenario or click Run Prediction to inspect all three tree votes.
+              </div>
+
+              <div class="committee-list" id="committee-list">
+                <!-- Populated dynamically by app.js -->
+              </div>
+            </div>
+          </details>
+
+          <!-- Plain-English Drivers -->
+          <section class="drivers-plate" aria-labelledby="drivers-heading">
+            <div class="plate-head">
+              <div>
+                <span class="plate-kicker">FIG. 03 &nbsp;/&nbsp; PLAIN-ENGLISH READING</span>
+                <h3 id="drivers-heading" class="plate-title">Why This Verdict</h3>
+              </div>
+            </div>
+            <ul class="drivers-list" id="drivers-list">
+              <li class="driver-item" data-tone="neutral">
+                <span class="driver-tag">STATUS</span>
+                <p class="driver-text">Waiting for the first live committee response.</p>
+              </li>
+            </ul>
+          </section>
+
+          <!-- Collapsible API Inspector -->
+          <details class="inspector-plate" id="api-inspector">
+            <summary class="inspector-summary">
+              <span class="inspector-title">API Inspector (POST /predict/committee)</span>
+              <span class="inspector-status" id="inspector-http-status">No request yet</span>
+            </summary>
+            <div class="inspector-body">
+              <div class="inspector-pane">
+                <div class="inspector-pane-label">JSON Request Payload</div>
+                <pre class="inspector-code" id="inspector-request">{}</pre>
+              </div>
+              <div class="inspector-pane">
+                <div class="inspector-pane-label">JSON Server Response</div>
+                <pre class="inspector-code" id="inspector-response">{}</pre>
+              </div>
+            </div>
+          </details>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Editorial Footer Colophon -->
+    <footer class="colophon" role="contentinfo">
+      <div class="colophon-left">
+        <span class="colophon-label">TEAM COLOPHON</span>
+        <span class="colophon-names">
+          Pov Visal (2024063) · Phin Pheakdey (2026582) · Sitha Vichra (2024383)
+        </span>
+      </div>
+      <div class="colophon-right">
+        <span class="colophon-label">DATA SOURCE</span>
+        <span class="colophon-source">Kaggle: architsharma01/loan-approval-prediction-dataset</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
